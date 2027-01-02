@@ -270,11 +270,10 @@ struct Wish<'a> {
 impl<'a> Wish<'a> {
     fn new(line: &'a crate::flags::Line, manifest: &'a Manifest, app: &'a App, entry: &Path) -> Result<Wish<'a>, String> {
         let program = program(manifest, entry);
-        // On a phone nobody sees this name, and Xcode takes `$(HOME)` in it for a variable.
         let is_phone = line.value("--target").is_some_and(|t| t.starts_with("ios"));
         let wish = Wish {
             name: app.name.clone().unwrap_or_else(|| program.clone()),
-            program: if is_phone { program.replace(|c: char| !c.is_ascii_alphanumeric() && c != '_', "-").trim_matches('-').to_string() } else { program },
+            program: if is_phone { ios::program(&program) } else { program },
             version: manifest.version.clone().unwrap_or_else(|| "0.1.0".into()),
             sign: line.value("--sign"),
             notarize: line.value("--notarize"),
@@ -322,7 +321,8 @@ pub fn to_run(line: &crate::flags::Line, phone: Option<&str>, work: &Path) -> Re
         App { id: format!("org.saanrulang.run.{name}-{}", &own[..8]), ..App::default() }
     });
     let wish = Wish::new(line, &manifest, &app, &entry)?;
-    let made = phone.map_or_else(|| ios::simulator(&wish, &entry, work, work), |p| ios::device(&wish, &entry, work, p))?;
+    // In a folder of its own, since a program can be called `app`, and until it is done the app is `App.app`.
+    let made = phone.map_or_else(|| ios::simulator(&wish, &entry, work, &work.join("made")), |p| ios::device(&wish, &entry, work, p))?;
     Ok(ToRun { program: made.join(&wish.program), app: made, id: app.id.clone() })
 }
 

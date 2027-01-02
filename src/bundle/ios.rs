@@ -13,6 +13,14 @@ const FILES: &str = "files";
 /// What the app is called until it is done. Xcode would look for variables in a name like `Pay $(NOW)`.
 const APP: &str = "App.app";
 
+/// What the program is called in an app, where nobody sees it. Xcode would take `$(HOME)` in it for a variable. Beside it are `files`, the `PkgInfo` of Xcode and
+/// the signature, and a Mac does not tell `Files` from `files`.
+pub(super) fn program(name: &str) -> String {
+    let name = name.replace(|c: char| !c.is_ascii_alphanumeric() && c != '_', "-");
+    let name = name.trim_matches('-');
+    if [FILES, "PkgInfo", "_CodeSignature"].iter().any(|n| n.eq_ignore_ascii_case(name)) { format!("{name}-app") } else { name.to_string() }
+}
+
 pub(super) fn minimum<'a>(wish: &Wish<'a>) -> &'a str { wish.app.ios.minimum.as_deref().unwrap_or(phone::OLDEST) }
 
 fn needs_a_mac() -> Result<(), String> {

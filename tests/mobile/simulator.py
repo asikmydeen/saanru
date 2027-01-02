@@ -155,18 +155,20 @@ def bundle(tmp, saanru, udid):
     run(saanru, "new", "--ui", project)
     app, = json.loads(run(saanru, "bundle", project, "--target", "ios-simulator", "-o", tmp / "dist", "--json"))["made"]
     run("codesign", "--verify", "--strict", app)
-    # One without a window runs as in a terminal, also if it has the library of the system for views.
+    # One without a window runs as in a terminal, also if it has the library of the system for views, and if it has the name of something that is beside it.
     plain = tmp / "plain"
     plain.mkdir()
-    (plain / "saanru.toml").write_text('[package]\nname = "plain"\nentry = "main.snru"\n\n[link.ios]\nframeworks = ["UIKit"]\n')
     (plain / "main.snru").write_text('fn main() -> i64 { println(arg(1)); 3 }\n')
     opens = tmp / "opens"
     opens.mkdir()
-    (opens / "saanru.toml").write_text('[package]\nname = "opens"\nentry = "main.snru"\n\n[app]\nid = "org.saanrulang.tests.touch"\nopens = ["krt"]\n')
+    # Nor does this name keep one with a window from starting.
+    (opens / "saanru.toml").write_text('[package]\nname = "pkginfo"\nentry = "main.snru"\n\n[app]\nid = "org.saanrulang.tests.touch"\nopens = ["krt"]\n')
     (opens / "main.snru").write_text(OPENS)
     (opens / "a.krt").write_text("what is in it\n")
-    r = subprocess.run([saanru, "run", plain, "--target", "ios-simulator", "--device", udid, "--", "two words"], capture_output=True, text=True, timeout=600)
-    assert (r.returncode, r.stdout) == (3, "two words\n"), r
+    for name, more in (("plain", ""), ("app", ""), ("_codesignature", ""), ("files", '[app]\nid = "org.saanrulang.tests.files"\nresources = ["main.snru"]\n')):
+        (plain / "saanru.toml").write_text(f'[package]\nname = "{name}"\nentry = "main.snru"\n\n{more}[link.ios]\nframeworks = ["UIKit"]\n')
+        r = subprocess.run([saanru, "run", plain, "--target", "ios-simulator", "--device", udid, "--", "two words"], capture_output=True, text=True, timeout=600)
+        assert (r.returncode, r.stdout) == (3, "two words\n"), r
     # A kind of files that the system does not know is opened with the program that says so.
     said = tmp / "said.txt"
     def says(text):
